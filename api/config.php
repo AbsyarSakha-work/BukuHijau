@@ -10,9 +10,9 @@ $cfg = [
     'user'           => 'root',
     'pass'           => '',
     'timezone'       => 'Asia/Jakarta',
-    'allow_register' => true,   // false = halaman registrasi dinonaktifkan
-    'denda_per_hari' => 1000,   // denda keterlambatan (Rp) per hari per buku
-    'denda_maks'     => 50000,  // batas maksimal denda per buku (Rp); 0 = tanpa batas
+    'allow_register' => false,   
+    'denda_per_hari' => 1000,  
+    'denda_maks'     => 50000,  
 ];
 $local = __DIR__ . '/config.local.php';
 if (is_file($local)) {

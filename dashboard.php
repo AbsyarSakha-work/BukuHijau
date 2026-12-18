@@ -21,7 +21,7 @@ if (!isset($_SESSION['uid'])) {
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
         <div class="brand">
-          <div class="brand-mark">♧</div>
+          <img src="buku_hijau_logo-removebg-preview.png" alt="Logo BukuHijau" class="brand-mark">
           <div>
             <div class="brand-name">BukuHijau</div>
             <small>Perpustakaan Digital</small>
@@ -58,7 +58,7 @@ if (!isset($_SESSION['uid'])) {
             <div class="profile-pop hidden" id="profilePop">
               <a href="dashboard.php" class="pop-link">Dashboard</a>
               <button id="aboutBtn">Tentang BukuHijau</button>
-              <button id="logoutBtn">Keluar</button>
+              <a href="index.php" id="logoutBtn">Keluar</a>
             </div>
           </div>
         </header>
