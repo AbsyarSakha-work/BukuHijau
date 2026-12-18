@@ -44,9 +44,7 @@
                     <p class="error" id="err-password"></p>
                 </div>
 
-                <button type="submit" class="button">Masuk</button>
-
-                <p class="login">Belum punya akun? <a href="registrasi.php">Daftar sekarang</a></p>
+                <button type="submit" class="button">Muk</button>
                 <p class="login"><a href="dashboard.php">Anggota: cek ketersediaan dan informasi buku</a></p>
             </form>
         </main>
