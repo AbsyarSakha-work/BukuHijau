@@ -1,9 +1,20 @@
+<?php
+// Memulai sesi login BukuHijau.
+session_name('bukuhijau');
+session_start();
+
+// Jika belum login, arahkan ke halaman masuk.
+if (!isset($_SESSION['uid'])) {
+    header('Location: index.php');
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar Buku - BukuHijau</title>
+    <title>Pengembalian Buku - BukuHijau</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
@@ -17,15 +28,15 @@
           </div>
         </div>
         <div class="nav-label">Menu utama</div>
-        <a href="dashboard.html" class="nav-link">▦ <span>Dashboard</span></a>
-        <a href="daftar-buku.html" class="nav-link active">▤ <span>Daftar Buku</span></a>
-        <a href="peminjaman.html" class="nav-link">↗ <span>Peminjaman Buku</span></a>
-        <a href="pengembalian.html" class="nav-link">↙ <span>Pengembalian</span></a>
-        <a href="riwayat.html" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
+        <a href="dashboard.php" class="nav-link">▦ <span>Dashboard</span></a>
+        <a href="daftar-buku.php" class="nav-link">▤ <span>Daftar Buku</span></a>
+        <a href="peminjaman.php" class="nav-link">↗ <span>Peminjaman Buku</span></a>
+        <a href="pengembalian.php" class="nav-link active">↙ <span>Pengembalian</span></a>
+        <a href="riwayat.php" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
         <div class="nav-label">Administrasi</div>
-        <a href="kelola-buku.html" class="nav-link">⚙ <span>Kelola Buku</span></a>
-        <a href="kelola-anggota.html" class="nav-link">♙ <span>Kelola Anggota</span></a>
-        <a href="rekap.html" class="nav-link">▥ <span>Rekap Peminjaman</span></a>
+        <a href="kelola-buku.php" class="nav-link">⚙ <span>Kelola Buku</span></a>
+        <a href="kelola-anggota.php" class="nav-link">♙ <span>Kelola Anggota</span></a>
+        <a href="rekap.php" class="nav-link">▥ <span>Rekap Peminjaman</span></a>
         <div class="sidebar-bottom">
           <strong>Perpustakaan Kelas</strong>
           Kelola buku dan nikmati pengalaman membaca.
@@ -35,7 +46,7 @@
       <main class="main">
         <header class="topbar">
           <button class="menu-toggle" id="menuToggle" aria-label="Buka menu">☰</button>
-          <div class="crumb">BukuHijau <span>/</span> <strong id="breadcrumb">Daftar Buku</strong></div>
+          <div class="crumb">BukuHijau <span>/</span> <strong id="breadcrumb">Pengembalian Buku</strong></div>
           <div class="top-actions">
             <span class="online-label"><i></i>Online</span>
             <div class="avatar">A</div>
@@ -45,7 +56,7 @@
             </div>
             <button class="icon-btn" id="profileBtn" aria-label="Menu profil">⌄</button>
             <div class="profile-pop hidden" id="profilePop">
-              <a href="dashboard.html" class="pop-link">Dashboard</a>
+              <a href="dashboard.php" class="pop-link">Dashboard</a>
               <button id="aboutBtn">Tentang BukuHijau</button>
               <button id="logoutBtn">Keluar</button>
             </div>
@@ -53,27 +64,30 @@
         </header>
 
         <div class="content">
-          <section class="page active" id="page-books" data-title="Daftar Buku">
+          <section class="page active" id="page-return" data-title="Pengembalian Buku">
             <div class="page-heading">
               <div>
-                <h1>Daftar Buku</h1>
-                <p>Cari berdasarkan judul, penulis, kategori, atau kode buku.</p>
+                <h1>Pengembalian Buku</h1>
+                <p>Daftar buku yang sedang dipinjam. Buku yang lewat batas ditandai merah dan dendanya dihitung otomatis.</p>
               </div>
-              <a class="btn btn-primary" href="peminjaman.html">＋ Pinjam Buku</a>
             </div>
+            <div class="late-alert hidden" id="lateAlert" role="alert"></div>
             <section class="panel">
               <div class="table-toolbar">
-                <input class="search-input" id="bookSearch" placeholder="Cari judul, penulis, kategori, atau kode buku..." aria-label="Cari buku">
-                <button class="btn btn-light search-btn" id="bookSearchBtn" type="button">Cari</button>
-                <select class="filter" id="bookCategory" aria-label="Filter kategori"></select>
-                <span class="muted" id="bookCount"></span>
+                <input class="search-input" id="returnSearch" placeholder="Cari nama anggota atau judul buku..." aria-label="Cari pengembalian">
+                <select class="filter" id="returnStatus" aria-label="Filter status pengembalian">
+                  <option value="">Semua status</option>
+                  <option value="Dipinjam">Dipinjam</option>
+                  <option value="Terlambat">Terlambat</option>
+                </select>
+                <span class="muted" id="returnCount"></span>
               </div>
               <div class="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>BUKU</th><th>KODE</th><th>KATEGORI</th><th>TAHUN</th><th>STOK</th><th>STATUS</th></tr>
+                    <tr><th>ANGGOTA</th><th>BUKU</th><th>TGL. PINJAM</th><th>BATAS KEMBALI</th><th>STATUS</th><th>TERLAMBAT</th><th>DENDA</th><th>AKSI</th></tr>
                   </thead>
-                  <tbody id="bookBody"></tbody>
+                  <tbody id="returnBody"></tbody>
                 </table>
               </div>
             </section>

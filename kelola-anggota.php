@@ -1,9 +1,20 @@
+<?php
+// Memulai sesi login BukuHijau.
+session_name('bukuhijau');
+session_start();
+
+// Jika belum login, arahkan ke halaman masuk.
+if (!isset($_SESSION['uid'])) {
+    header('Location: index.php');
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Buku - BukuHijau</title>
+    <title>Kelola Anggota - BukuHijau</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
@@ -17,15 +28,15 @@
           </div>
         </div>
         <div class="nav-label">Menu utama</div>
-        <a href="dashboard.html" class="nav-link">▦ <span>Dashboard</span></a>
-        <a href="daftar-buku.html" class="nav-link">▤ <span>Daftar Buku</span></a>
-        <a href="peminjaman.html" class="nav-link">↗ <span>Peminjaman Buku</span></a>
-        <a href="pengembalian.html" class="nav-link">↙ <span>Pengembalian</span></a>
-        <a href="riwayat.html" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
+        <a href="dashboard.php" class="nav-link">▦ <span>Dashboard</span></a>
+        <a href="daftar-buku.php" class="nav-link">▤ <span>Daftar Buku</span></a>
+        <a href="peminjaman.php" class="nav-link">↗ <span>Peminjaman Buku</span></a>
+        <a href="pengembalian.php" class="nav-link">↙ <span>Pengembalian</span></a>
+        <a href="riwayat.php" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
         <div class="nav-label">Administrasi</div>
-        <a href="kelola-buku.html" class="nav-link active">⚙ <span>Kelola Buku</span></a>
-        <a href="kelola-anggota.html" class="nav-link">♙ <span>Kelola Anggota</span></a>
-        <a href="rekap.html" class="nav-link">▥ <span>Rekap Peminjaman</span></a>
+        <a href="kelola-buku.php" class="nav-link">⚙ <span>Kelola Buku</span></a>
+        <a href="kelola-anggota.php" class="nav-link active">♙ <span>Kelola Anggota</span></a>
+        <a href="rekap.php" class="nav-link">▥ <span>Rekap Peminjaman</span></a>
         <div class="sidebar-bottom">
           <strong>Perpustakaan Kelas</strong>
           Kelola buku dan nikmati pengalaman membaca.
@@ -35,7 +46,7 @@
       <main class="main">
         <header class="topbar">
           <button class="menu-toggle" id="menuToggle" aria-label="Buka menu">☰</button>
-          <div class="crumb">BukuHijau <span>/</span> <strong id="breadcrumb">Kelola Buku</strong></div>
+          <div class="crumb">BukuHijau <span>/</span> <strong id="breadcrumb">Kelola Anggota</strong></div>
           <div class="top-actions">
             <span class="online-label"><i></i>Online</span>
             <div class="avatar">A</div>
@@ -45,7 +56,7 @@
             </div>
             <button class="icon-btn" id="profileBtn" aria-label="Menu profil">⌄</button>
             <div class="profile-pop hidden" id="profilePop">
-              <a href="dashboard.html" class="pop-link">Dashboard</a>
+              <a href="dashboard.php" class="pop-link">Dashboard</a>
               <button id="aboutBtn">Tentang BukuHijau</button>
               <button id="logoutBtn">Keluar</button>
             </div>
@@ -53,25 +64,25 @@
         </header>
 
         <div class="content">
-          <section class="page active" id="page-manage" data-title="Kelola Buku">
+          <section class="page active" id="page-members" data-title="Kelola Anggota">
             <div class="page-heading">
               <div>
-                <h1>Kelola Buku</h1>
-                <p>Tambah, ubah, dan hapus data koleksi buku.</p>
+                <h1>Kelola Anggota</h1>
+                <p>Tambah, ubah, dan hapus data anggota perpustakaan.</p>
               </div>
-              <button class="btn btn-primary" id="addBookBtn">＋ Tambah Buku</button>
+              <button class="btn btn-primary" id="addMemberBtn">＋ Tambah Anggota</button>
             </div>
             <section class="panel">
               <div class="table-toolbar">
-                <input class="search-input" id="manageSearch" placeholder="Cari judul, penulis, kategori, atau kode buku..." aria-label="Cari di kelola buku">
-                <span class="muted" id="manageCount"></span>
+                <input class="search-input" id="memberSearch" placeholder="Cari nama, no. anggota, kelas, atau kontak..." aria-label="Cari anggota">
+                <span class="muted" id="memberCount"></span>
               </div>
               <div class="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>KODE</th><th>JUDUL</th><th>PENULIS</th><th>KATEGORI</th><th>TAHUN</th><th>STOK</th><th>AKSI</th></tr>
+                    <tr><th>NO. ANGGOTA</th><th>NAMA</th><th>KELAS</th><th>KONTAK</th><th>PINJAMAN AKTIF</th><th>AKSI</th></tr>
                   </thead>
-                  <tbody id="manageBody"></tbody>
+                  <tbody id="memberBody"></tbody>
                 </table>
               </div>
             </section>

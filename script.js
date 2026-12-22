@@ -26,6 +26,7 @@ const norm = s => String(s ?? '').toLocaleLowerCase('id').trim();
 /* ---------- Data & API ---------- */
 const API = 'api/';
 let db = { books: [], members: [], loans: [], log: [] };
+let dendaPerHari = 1000, dendaMaks = 0; // diisi dari server (api/config.php)
 
 async function api(file, body) {
   const opt = { credentials: 'same-origin' };
@@ -35,7 +36,7 @@ async function api(file, body) {
   catch (e) { throw new Error('Tidak dapat terhubung ke server. Pastikan Apache & MySQL berjalan.'); }
   let data = null;
   try { data = await res.json(); } catch (e) { /* respons bukan JSON */ }
-  if (res.status === 401) { location.href = 'login1.html'; throw new Error('Sesi berakhir, silakan masuk lagi.'); }
+  if (res.status === 401) { location.href = 'login1.php'; throw new Error('Sesi berakhir, silakan masuk lagi.'); }
   if (!res.ok) throw new Error((data && data.error) || 'Terjadi kesalahan pada server.');
   return data;
 }
@@ -44,6 +45,8 @@ async function api(file, body) {
 async function refresh() {
   const d = await api('data.php');
   db = { books: d.books, members: d.members, loans: d.loans, log: d.log };
+  dendaPerHari = d.dendaPerHari ?? dendaPerHari;
+  dendaMaks = d.dendaMaks ?? dendaMaks;
   const name = d.user.nama || 'Pengguna';
   $('.user-meta strong').textContent = name;
   $('.user-meta small').textContent = d.user.role === 'admin' ? 'Administrator' : 'Petugas';
@@ -63,6 +66,15 @@ const activeCountOfMember = id => activeLoans().filter(l => l.memberId === id).l
 const borrowCount = kode => db.loans.filter(l => l.kode === kode).length;
 const badgeClass = s => s === 'Terlambat' ? 'danger' : s === 'Dikembalikan' ? 'neutral' : 'warning';
 const statusBadge = l => { const s = loanStatus(l); return `<span class="badge ${badgeClass(s)}">${s}</span>`; };
+/* Keterlambatan & denda: hari lewat batas × tarif per hari. Pinjaman aktif dihitung sampai hari ini,
+   yang sudah kembali memakai denda yang tersimpan di server. */
+const rupiah = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const lateDays = l => Math.max(0, diffDays(l.batas, l.status === 'Dikembalikan' ? (l.tglKembali || l.batas) : today()));
+const capFine = f => dendaMaks > 0 ? Math.min(f, dendaMaks) : f;
+const fineOf = l => l.status === 'Dikembalikan' ? (l.denda || 0) : capFine(lateDays(l) * dendaPerHari);
+const unpaidFine = l => l.status === 'Dikembalikan' ? (l.dendaLunas === false ? l.denda : 0) : fineOf(l);
+const lateCell = l => { const d = lateDays(l); return d ? `<span class="late-days">${d} hari</span>` : '—'; };
+const fineCell = l => { const f = fineOf(l); return f ? `<b class="fine">${rupiah(f)}</b>` : '—'; };
 const emptyRow = (cols, text) => `<tr class="empty-row"><td colspan="${cols}">${text}</td></tr>`;
 
 function bookMatches(b, q) {
@@ -73,6 +85,9 @@ function loanMatches(l, q) {
   if (!q) return true;
   return [memberName(l), bookTitle(l), l.kode, l.id].some(v => norm(v).includes(q));
 }
+/* Sampul buku: foto unggahan jika ada, jika tidak sampul bergambar dari CSS */
+const coverImg = (b, cls) => `<img class="${cls}" src="${esc(b.cover)}" alt="Sampul ${esc(b.judul)}" loading="lazy">`;
+const thumb = b => b.cover ? coverImg(b, 'cover-thumb') : `<div class="cover-thumb ph ${coverClass(b.kode)}">♧</div>`;
 const coverClass = kode => ['', 'blue', 'sage', 'cream'][[...kode].reduce((a, c) => a + c.charCodeAt(0), 0) % 4];
 
 /* ---------- UI dasar (setiap halaman punya file HTML sendiri) ---------- */
@@ -115,11 +130,59 @@ modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
 /* Modal formulir generik */
 const formModal = $('#formModal');
 let formHandler = null;
+let coverState = { data: null, remove: false }; // sampul yang dipilih di formulir buku
+function coverFieldHTML(current) {
+  return `<div class="field full cover-field">
+    <label for="coverFile">Sampul buku <small>(opsional · JPG/PNG/WebP)</small></label>
+    <div class="cover-edit">
+      <div class="cover-preview" id="coverPreview">${current ? `<img src="${esc(current)}" alt="Sampul saat ini">` : '<span>Belum ada sampul</span>'}</div>
+      <div class="cover-actions">
+        <input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp">
+        <button type="button" class="btn btn-outline" id="coverRemove" ${current ? '' : 'hidden'}>Hapus sampul</button>
+        <small id="coverMsg" class="muted"></small>
+      </div>
+    </div></div>`;
+}
+// Perkecil gambar di browser (maks 600px, JPEG) agar upload ringan
+function shrinkImage(file, max = 600) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('File bukan gambar yang valid.')); };
+    img.src = url;
+  });
+}
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'coverFile') return;
+  const file = e.target.files[0]; if (!file) return;
+  const msg = $('#coverMsg');
+  if (file.size > 8 * 1024 * 1024) { e.target.value = ''; msg.textContent = 'Gambar terlalu besar (maks 8 MB).'; return; }
+  try {
+    coverState = { data: await shrinkImage(file), remove: false };
+    $('#coverPreview').innerHTML = `<img src="${coverState.data}" alt="Pratinjau sampul">`;
+    $('#coverRemove').hidden = false; msg.textContent = '';
+  } catch (err) { e.target.value = ''; msg.textContent = err.message; }
+});
+document.addEventListener('click', e => {
+  if (e.target.id !== 'coverRemove') return;
+  coverState = { data: null, remove: true };
+  $('#coverFile').value = ''; $('#coverPreview').innerHTML = '<span>Belum ada sampul</span>'; e.target.hidden = true;
+});
 function openForm({ title, fields, values = {}, submitText = 'Simpan', onSubmit }) {
   $('#formTitle').textContent = title;
   $('#formSubmit').textContent = submitText;
   $('#formError').textContent = '';
+  coverState = { data: null, remove: false };
   $('#formFields').innerHTML = fields.map(f => {
+    if (f.type === 'cover') return coverFieldHTML(values.cover);
     const v = values[f.name] ?? '';
     const attrs = [
       `id="ff_${f.name}"`, `name="${f.name}"`, `type="${f.type || 'text'}"`, `value="${esc(v)}"`,
@@ -144,7 +207,7 @@ $('#modalForm').addEventListener('submit', async e => {
   if (formBusy) return;
   formBusy = true;
   try {
-    const err = await formHandler(vals);
+    const err = await formHandler(vals, coverState);
     if (err) { $('#formError').textContent = err; return; }
     closeForm();
   } finally { formBusy = false; }
@@ -156,13 +219,29 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeModal(); closeForm(); sidebar.classList.remove('open'); profilePop.classList.add('hidden'); }
 });
 
+/* Zoom sampul: klik gambar sampul untuk memperbesar, klik di mana saja / Esc untuk menutup */
+function closeZoom() { document.getElementById('coverZoom')?.remove(); }
+document.addEventListener('click', e => {
+  const img = e.target.closest('img.cover-thumb, img.cover-photo, .cover-preview img');
+  if (img) {
+    closeZoom();
+    const box = document.createElement('div');
+    box.id = 'coverZoom'; box.className = 'cover-zoom'; box.setAttribute('role', 'dialog');
+    box.innerHTML = `<figure><img src="${esc(img.getAttribute('src'))}" alt="${esc(img.alt)}"><figcaption>${esc(img.alt.replace(/^Sampul /, ''))}</figcaption></figure><button type="button" aria-label="Tutup">×</button>`;
+    document.body.appendChild(box);
+    return;
+  }
+  if (e.target.closest('#coverZoom')) closeZoom();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeZoom(); });
+
 $('#aboutBtn').addEventListener('click', () => {
   profilePop.classList.add('hidden');
   showModal('Tentang BukuHijau', 'Aplikasi perpustakaan kelas: kelola buku dan anggota, catat peminjaman & pengembalian, dan lihat rekap. Data tersimpan di database MySQL.');
 });
 $('#logoutBtn').addEventListener('click', async () => {
   try { await api('auth.php', { action: 'logout' }); } catch (e) { /* tetap keluar */ }
-  location.href = 'login1.html';
+  location.href = 'login1.php';
 });
 document.addEventListener('click', e => {
   if (!e.target.closest('.top-actions')) profilePop.classList.add('hidden');
@@ -180,17 +259,17 @@ function renderDashboard() {
   $('#stTitles').textContent = db.books.length;
   $('#stStock').textContent = db.books.reduce((s, b) => s + b.stok, 0);
   $('#stActive').textContent = active.length;
-  $('#stActiveNote').textContent = late ? `${late} terlambat` : 'Transaksi aktif';
+  $('#stActiveNote').textContent = late ? `${late} terlambat · denda ${rupiah(active.reduce((s, l) => s + fineOf(l), 0))}` : 'Transaksi aktif';
   $('#stMembers').textContent = db.members.length;
 
   const fav = [...db.books].sort((a, b) => borrowCount(b.kode) - borrowCount(a.kode) || a.judul.localeCompare(b.judul)).slice(0, 4);
   $('#favGrid').innerHTML = fav.length ? fav.map(b => `
     <div class="book-card">
-      <div class="book-cover ${coverClass(b.kode)}">
+      ${b.cover ? `<div class="book-cover has-img">${coverImg(b, 'cover-photo')}</div>` : `<div class="book-cover ${coverClass(b.kode)}">
         <div class="cover-line"></div>
         <div class="cover-title">${esc(b.judul)}</div>
         <div class="cover-author">${esc(b.penulis)}</div>
-      </div>
+      </div>`}
       <div class="book-info">
         <strong>${esc(b.judul)}</strong>
         <small>${esc(b.penulis)}</small>
@@ -230,7 +309,7 @@ function renderBooks() {
   $('#bookCount').textContent = `${rows.length} buku`;
   $('#bookBody').innerHTML = rows.map(b => `
     <tr>
-      <td><b>${esc(b.judul)}</b><small class="cell-sub">${esc(b.penulis)}</small></td>
+      <td><div class="book-cell">${thumb(b)}<div><b>${esc(b.judul)}</b><small class="cell-sub">${esc(b.penulis)}</small></div></div></td>
       <td>${esc(b.kode)}</td><td>${esc(b.kategori)}</td><td>${b.tahun}</td><td>${b.stok}</td>
       <td>${b.stok > 0 ? '<span class="badge">Tersedia</span>' : '<span class="badge danger">Habis</span>'}</td>
     </tr>`).join('') || emptyRow(6, 'Tidak ada buku yang cocok dengan pencarian.');
@@ -242,11 +321,11 @@ function renderManage() {
   $('#manageCount').textContent = `${rows.length} buku`;
   $('#manageBody').innerHTML = rows.map(b => `
     <tr>
-      <td>${esc(b.kode)}</td><td><b>${esc(b.judul)}</b></td><td>${esc(b.penulis)}</td>
+      <td>${thumb(b)}</td><td>${esc(b.kode)}</td><td><b>${esc(b.judul)}</b></td><td>${esc(b.penulis)}</td>
       <td>${esc(b.kategori)}</td><td>${b.tahun}</td><td>${b.stok}</td>
       <td><button class="icon-btn" data-act="edit-book" data-id="${esc(b.kode)}">Edit</button>
           <button class="icon-btn delete" data-act="del-book" data-id="${esc(b.kode)}">Hapus</button></td>
-    </tr>`).join('') || emptyRow(7, 'Belum ada data buku.');
+    </tr>`).join('') || emptyRow(8, 'Belum ada data buku.');
 }
 
 function renderMembers() {
@@ -295,15 +374,26 @@ function renderReturn() {
   const q = norm($('#returnSearch').value), st = $('#returnStatus').value;
   const rows = activeLoans().filter(l => loanMatches(l, q) && (!st || loanStatus(l) === st))
     .sort((a, b) => a.batas.localeCompare(b.batas));
+  const totalFine = rows.reduce((s, l) => s + fineOf(l), 0);
+  const lateN = rows.filter(l => loanStatus(l) === 'Terlambat').length;
   $('#returnCount').textContent = `${rows.length} pinjaman aktif`;
+  $('#lateAlert').classList.toggle('hidden', !lateN);
+  $('#lateAlert').innerHTML = lateN
+    ? `<b>⚠ ${lateN} buku terlambat dikembalikan.</b> Total denda berjalan <b>${rupiah(totalFine)}</b> (tarif ${rupiah(dendaPerHari)}/hari per buku${dendaMaks ? `, maks ${rupiah(dendaMaks)}` : ''}).` : '';
   $('#returnBody').innerHTML = rows.map(l => `
-    <tr>
+    <tr class="${loanStatus(l) === 'Terlambat' ? 'row-late' : ''}">
       <td>${esc(memberName(l))}</td><td>${esc(bookTitle(l))}</td><td>${fmtDate(l.tglPinjam)}</td><td>${fmtDate(l.batas)}</td>
-      <td>${statusBadge(l)}</td>
+      <td>${statusBadge(l)}</td><td>${lateCell(l)}</td><td>${fineCell(l)}</td>
       <td><button class="btn btn-light" data-act="return" data-id="${esc(l.id)}">Kembalikan</button></td>
-    </tr>`).join('') || emptyRow(6, 'Tidak ada buku yang sedang dipinjam.');
+    </tr>`).join('') || emptyRow(8, 'Tidak ada buku yang sedang dipinjam.');
 }
 
+function historyFine(l) {
+  if (!l.denda) return fineCell(l);
+  return l.dendaLunas === false
+    ? `${fineCell(l)}<br><span class="badge danger">Belum dibayar</span> <button class="icon-btn" data-act="pay-fine" data-id="${esc(l.id)}" data-paid="1">Tandai lunas</button>`
+    : `${fineCell(l)}<br><span class="badge">Lunas</span> <button class="icon-btn" data-act="pay-fine" data-id="${esc(l.id)}" data-paid="0">Batalkan</button>`;
+}
 function renderHistory() {
   const q = norm($('#historySearch').value), st = $('#historyStatus').value;
   const rows = [...db.loans].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
@@ -311,8 +401,8 @@ function renderHistory() {
   $('#historyCount').textContent = `${rows.length} transaksi`;
   $('#historyBody').innerHTML = rows.map(l => `
     <tr><td>${esc(l.id)}</td><td>${esc(memberName(l))}</td><td>${esc(bookTitle(l))}</td><td>${fmtDate(l.tglPinjam)}</td>
-    <td>${fmtDate(l.batas)}</td><td>${fmtDate(l.tglKembali)}</td><td>${statusBadge(l)}</td></tr>`).join('')
-    || emptyRow(7, 'Belum ada transaksi.');
+    <td>${fmtDate(l.batas)}</td><td>${fmtDate(l.tglKembali)}</td><td>${statusBadge(l)}</td><td>${historyFine(l)}</td></tr>`).join('')
+    || emptyRow(8, 'Belum ada transaksi.');
 }
 
 function renderRecap() {
@@ -322,6 +412,8 @@ function renderRecap() {
   $('#rcLate').textContent = active.filter(l => loanStatus(l) === 'Terlambat').length;
   $('#rcReturned').textContent = returned.length;
   $('#rcTotal').textContent = db.loans.length;
+  $('#rcFine').textContent = rupiah(returned.reduce((s, l) => s + (l.denda && l.dendaLunas !== false ? l.denda : 0), 0));
+  $('#rcFineNote').textContent = `Belum dibayar: ${rupiah(db.loans.reduce((s, l) => s + unpaidFine(l), 0))}`;
 
   // Buku paling sering dipinjam (dihitung dari semua transaksi)
   const counts = {};
@@ -343,12 +435,12 @@ function renderRecap() {
   $('#recentReturns').innerHTML = lastReturns.map(l => {
     const late = diffDays(l.batas, l.tglKembali);
     return `<div class="activity"><div class="activity-dot">✓</div>
-      <div><strong>${esc(memberName(l))}</strong><small>${esc(bookTitle(l))} · ${fmtDate(l.tglKembali)}${late > 0 ? ` · terlambat ${late} hari` : ''}</small></div></div>`;
+      <div><strong>${esc(memberName(l))}</strong><small>${esc(bookTitle(l))} · ${fmtDate(l.tglKembali)}${late > 0 ? ` · terlambat ${late} hari · denda ${rupiah(l.denda)}` : ''}</small></div></div>`;
   }).join('') || '<p class="muted">Belum ada pengembalian.</p>';
 
   $('#recapActiveBody').innerHTML = [...active].sort((a, b) => a.batas.localeCompare(b.batas)).map(l => `
-    <tr><td>${esc(memberName(l))}</td><td>${esc(bookTitle(l))}</td><td>${fmtDate(l.tglPinjam)}</td><td>${fmtDate(l.batas)}</td><td>${statusBadge(l)}</td></tr>`).join('')
-    || emptyRow(5, 'Tidak ada peminjaman aktif.');
+    <tr class="${loanStatus(l) === 'Terlambat' ? 'row-late' : ''}"><td>${esc(memberName(l))}</td><td>${esc(bookTitle(l))}</td><td>${fmtDate(l.tglPinjam)}</td><td>${fmtDate(l.batas)}</td><td>${statusBadge(l)}</td><td>${fineCell(l)}</td></tr>`).join('')
+    || emptyRow(6, 'Tidak ada peminjaman aktif.');
 }
 
 function renderAll() {
@@ -370,7 +462,8 @@ function bookFields(editing) {
     { name: 'penulis', label: 'Penulis', full: true },
     { name: 'kategori', label: 'Kategori', list: [...new Set(db.books.map(b => b.kategori))] },
     { name: 'tahun', label: 'Tahun terbit', type: 'number', min: 1000, max: new Date().getFullYear() + 1 },
-    { name: 'stok', label: 'Jumlah stok', type: 'number', min: 0 }
+    { name: 'stok', label: 'Jumlah stok', type: 'number', min: 0 },
+    { name: 'cover', type: 'cover' }
   ];
 }
 function validateBook(v, editing) {
@@ -384,9 +477,9 @@ function validateBook(v, editing) {
 $('#addBookBtn').addEventListener('click', () => {
   openForm({
     title: 'Tambah Buku', fields: bookFields(false), values: { stok: 1 },
-    async onSubmit(v) {
+    async onSubmit(v, cv) {
       const err = validateBook(v, false); if (err) return err;
-      try { await api('books.php', { action: 'create', ...v }); await refresh(); showToast('Buku ditambahkan.'); }
+      try { await api('books.php', { action: 'create', ...v, coverData: cv.data }); await refresh(); showToast('Buku ditambahkan.'); }
       catch (e) { return e.message; }
     }
   });
@@ -397,9 +490,9 @@ $('#manageBody').addEventListener('click', e => {
   if (btn.dataset.act === 'edit-book') {
     openForm({
       title: `Edit Buku ${b.kode}`, fields: bookFields(true), values: b,
-      async onSubmit(v) {
+      async onSubmit(v, cv) {
         const err = validateBook(v, true); if (err) return err;
-        try { await api('books.php', { action: 'update', ...v, kode: b.kode }); await refresh(); showToast('Data buku diperbarui.'); }
+        try { await api('books.php', { action: 'update', ...v, kode: b.kode, coverData: cv.data, removeCover: cv.remove }); await refresh(); showToast('Data buku diperbarui.'); }
         catch (e) { return e.message; }
       }
     });
@@ -504,10 +597,24 @@ $('#returnBody').addEventListener('click', e => {
   const btn = e.target.closest('[data-act="return"]'); if (!btn) return;
   const loan = db.loans.find(l => l.id === btn.dataset.id);
   if (!loan || loan.status === 'Dikembalikan') return;
-  confirmBox('Kembalikan buku?', `${memberName(loan)} mengembalikan "${bookTitle(loan)}".`, 'Ya, kembalikan', () => run(async () => {
+  const late = lateDays(loan), fine = fineOf(loan);
+  const capNote = late * dendaPerHari > fine ? ` (dibatasi maksimal ${rupiah(dendaMaks)})` : '';
+  const info = late ? `\n\nTERLAMBAT ${late} hari × ${rupiah(dendaPerHari)} = DENDA ${rupiah(fine)}${capNote}.\nTerima pembayaran dari anggota, lalu tandai lunas di Riwayat.` : '';
+  confirmBox(late ? 'Buku terlambat — kembalikan?' : 'Kembalikan buku?', `${memberName(loan)} mengembalikan "${bookTitle(loan)}".${info}`, 'Ya, kembalikan', () => run(async () => {
     const r = await api('loans.php', { action: 'return', id: loan.id });
     await refresh();
-    showToast(r.terlambat > 0 ? `Buku dikembalikan (terlambat ${r.terlambat} hari).` : 'Buku berhasil dikembalikan.');
+    showToast(r.terlambat > 0 ? `Dikembalikan, terlambat ${r.terlambat} hari. Denda ${rupiah(r.denda)}.` : 'Buku berhasil dikembalikan.');
+  }));
+});
+
+/* ---------- Pelunasan denda (halaman Riwayat) ---------- */
+$('#historyBody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-act="pay-fine"]'); if (!btn) return;
+  const l = db.loans.find(x => x.id === btn.dataset.id); if (!l) return;
+  const paid = btn.dataset.paid === '1';
+  confirmBox(paid ? 'Tandai denda lunas?' : 'Batalkan status lunas?', `${memberName(l)} · "${bookTitle(l)}" · denda ${rupiah(l.denda)}.`, paid ? 'Ya, lunas' : 'Ya, batalkan', () => run(async () => {
+    await api('loans.php', { action: 'pay_fine', id: l.id, lunas: paid });
+    await refresh(); showToast(paid ? 'Denda ditandai lunas.' : 'Status lunas dibatalkan.');
   }));
 });
 
@@ -521,10 +628,10 @@ $('#bookSearch').addEventListener('keydown', e => { if (e.key === 'Enter') rende
 
 /* ---------- Ekspor CSV riwayat ---------- */
 $('#exportBtn').addEventListener('click', () => {
-  const head = ['ID', 'Anggota', 'Buku', 'Tgl Pinjam', 'Batas Kembali', 'Tgl Kembali', 'Status'];
+  const head = ['ID', 'Anggota', 'Buku', 'Tgl Pinjam', 'Batas Kembali', 'Tgl Kembali', 'Status', 'Hari Terlambat', 'Denda (Rp)', 'Status Denda'];
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [head.map(q).join(',')].concat(db.loans.map(l =>
-    [l.id, memberName(l), bookTitle(l), l.tglPinjam, l.batas, l.tglKembali || '', loanStatus(l)].map(q).join(',')));
+    [l.id, memberName(l), bookTitle(l), l.tglPinjam, l.batas, l.tglKembali || '', loanStatus(l), lateDays(l), fineOf(l), !fineOf(l) ? '' : (l.status !== 'Dikembalikan' ? 'Berjalan' : l.dendaLunas === false ? 'Belum dibayar' : 'Lunas')].map(q).join(',')));
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

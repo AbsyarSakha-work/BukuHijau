@@ -1,3 +1,14 @@
+<?php
+// Memulai sesi login BukuHijau.
+session_name('bukuhijau');
+session_start();
+
+// Jika belum login, arahkan ke halaman masuk.
+if (!isset($_SESSION['uid'])) {
+    header('Location: index.php');
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
   <head>
@@ -17,15 +28,15 @@
           </div>
         </div>
         <div class="nav-label">Menu utama</div>
-        <a href="dashboard.html" class="nav-link active">▦ <span>Dashboard</span></a>
-        <a href="daftar-buku.html" class="nav-link">▤ <span>Daftar Buku</span></a>
-        <a href="peminjaman.html" class="nav-link">↗ <span>Peminjaman Buku</span></a>
-        <a href="pengembalian.html" class="nav-link">↙ <span>Pengembalian</span></a>
-        <a href="riwayat.html" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
+        <a href="dashboard.php" class="nav-link active">▦ <span>Dashboard</span></a>
+        <a href="daftar-buku.php" class="nav-link">▤ <span>Daftar Buku</span></a>
+        <a href="peminjaman.php" class="nav-link">↗ <span>Peminjaman Buku</span></a>
+        <a href="pengembalian.php" class="nav-link">↙ <span>Pengembalian</span></a>
+        <a href="riwayat.php" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
         <div class="nav-label">Administrasi</div>
-        <a href="kelola-buku.html" class="nav-link">⚙ <span>Kelola Buku</span></a>
-        <a href="kelola-anggota.html" class="nav-link">♙ <span>Kelola Anggota</span></a>
-        <a href="rekap.html" class="nav-link">▥ <span>Rekap Peminjaman</span></a>
+        <a href="kelola-buku.php" class="nav-link">⚙ <span>Kelola Buku</span></a>
+        <a href="kelola-anggota.php" class="nav-link">♙ <span>Kelola Anggota</span></a>
+        <a href="rekap.php" class="nav-link">▥ <span>Rekap Peminjaman</span></a>
         <div class="sidebar-bottom">
           <strong>Perpustakaan Kelas</strong>
           Kelola buku dan nikmati pengalaman membaca.
@@ -45,7 +56,7 @@
             </div>
             <button class="icon-btn" id="profileBtn" aria-label="Menu profil">⌄</button>
             <div class="profile-pop hidden" id="profilePop">
-              <a href="dashboard.html" class="pop-link">Dashboard</a>
+              <a href="dashboard.php" class="pop-link">Dashboard</a>
               <button id="aboutBtn">Tentang BukuHijau</button>
               <button id="logoutBtn">Keluar</button>
             </div>
@@ -59,7 +70,7 @@
                 <h1>Dashboard</h1>
                 <p>Selamat datang kembali! Berikut ringkasan perpustakaan hari ini.</p>
               </div>
-              <a class="btn btn-primary" href="peminjaman.html">＋ Pinjam Buku</a>
+              <a class="btn btn-primary" href="peminjaman.php">＋ Pinjam Buku</a>
             </div>
             <div class="stats">
               <div class="stat-card">
@@ -91,7 +102,7 @@
               <section class="panel">
                 <div class="panel-head">
                   <h2>Buku Favorit</h2>
-                  <a class="text-btn" href="daftar-buku.html">Lihat semua →</a>
+                  <a class="text-btn" href="daftar-buku.php">Lihat semua →</a>
                 </div>
                 <div class="book-grid" id="favGrid"></div>
               </section>
@@ -106,7 +117,7 @@
             <section class="panel">
               <div class="panel-head">
                 <h2>Peminjaman Terbaru</h2>
-                <a class="text-btn" href="riwayat.html">Lihat riwayat →</a>
+                <a class="text-btn" href="riwayat.php">Lihat riwayat →</a>
               </div>
               <div class="table-wrap">
                 <table>

@@ -1,29 +1,28 @@
-# BukuHijau — Sistem Informasi Perpustakaan
+# BukuHijau
 
-Front-end HTML/CSS/JS + backend **PHP** + database **MySQL**.
+Versi halaman PHP: file tampilan yang sebelumnya `.html` sudah diubah menjadi `.php`, sehingga PHP dapat ditulis bersama HTML dalam satu file.
+
+## Cara menjalankan
+1. Ekstrak folder `BukuHijau-1` ke `C:\xampp\htdocs\`.
+2. Jalankan Apache dan MySQL dari XAMPP.
+3. Buka phpMyAdmin, buat/import database menggunakan file `database/buku_hijau.sql`.
+4. Buka `http://localhost/BukuHijau-1/index.php`.
+
+## Catatan belajar PHP
+- `<?php ... ?>` digunakan untuk menulis kode PHP di dalam dokumen HTML.
+- `session_name('bukuhijau')` dan `session_start()` mengakses sesi login.
+- `isset($_SESSION['uid'])` memeriksa apakah pengguna sudah login.
+- `header('Location: index.php')` mengarahkan pengguna ke halaman login.
+- `exit` menghentikan proses setelah pengalihan.
 
 ## Struktur
-```
-api/        endpoint PHP (auth, data, books, members, loans) + config
-database/   buku_hijau.sql (skema + akun admin), data_contoh.sql (opsional)
-*.html      halaman aplikasi     script.js  logika UI (memanggil api/)
-```
+- `index.php`: halaman login.
+- `registrasi.php`: halaman pendaftaran.
+- `dashboard.php`, `daftar-buku.php`, dan halaman lain: halaman aplikasi.
+- `api/`: proses login, data buku, anggota, dan peminjaman.
+- `database/`: file SQL untuk membuat database.
+- `style.css` dan `cc_login.css`: tampilan.
+- `script.js` dan file JS lainnya: interaksi halaman.
 
-## Menjalankan di komputer sendiri (XAMPP / Laragon)
-1. Taruh folder proyek di `htdocs/BukuHijau` (XAMPP) atau `www/` (Laragon).
-2. Nyalakan **Apache** dan **MySQL**.
-3. Buka phpMyAdmin → tab **Import** → pilih `database/buku_hijau.sql`.
-   (Opsional: impor juga `database/data_contoh.sql` untuk data contoh.)
-4. Jika user MySQL bukan `root` tanpa password, salin `api/config.local.example.php`
-   menjadi `api/config.local.php` lalu isi host/nama db/user/password.
-5. Buka `http://localhost/BukuHijau/login1.html`
-   Login awal: **admin / admin123** (segera ganti!).
-
-## Deploy / GitHub
-- GitHub Pages **tidak bisa** menjalankan PHP/MySQL. Pakai hosting yang mendukung PHP+MySQL
-  (hosting cPanel, VPS, dsb.): upload semua file, impor `buku_hijau.sql`, buat `api/config.local.php`.
-- `api/config.local.php` sudah ada di `.gitignore` sehingga password database tidak ikut ter-push.
-
-## Catatan
-- Halaman registrasi membuat akun role `petugas`. Matikan dengan `'allow_register' => false` di config.
-- Semua endpoint API butuh login (sesi PHP); validasi stok/durasi/duplikat dilakukan di server.
+## Penting
+Bagian tampilan menggunakan PHP dasar untuk sesi dan pengalihan halaman. Bagian proses data yang sudah ada di folder `api/` tetap menggunakan API PHP dan PDO agar fitur aplikasi yang sudah dibuat tidak rusak. Jadi ini belum merupakan versi yang seluruh proses databasenya ditulis ulang menggunakan `mysqli` dasar.

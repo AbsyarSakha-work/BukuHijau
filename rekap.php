@@ -1,3 +1,14 @@
+<?php
+// Memulai sesi login BukuHijau.
+session_name('bukuhijau');
+session_start();
+
+// Jika belum login, arahkan ke halaman masuk.
+if (!isset($_SESSION['uid'])) {
+    header('Location: index.php');
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
   <head>
@@ -17,15 +28,15 @@
           </div>
         </div>
         <div class="nav-label">Menu utama</div>
-        <a href="dashboard.html" class="nav-link">▦ <span>Dashboard</span></a>
-        <a href="daftar-buku.html" class="nav-link">▤ <span>Daftar Buku</span></a>
-        <a href="peminjaman.html" class="nav-link">↗ <span>Peminjaman Buku</span></a>
-        <a href="pengembalian.html" class="nav-link">↙ <span>Pengembalian</span></a>
-        <a href="riwayat.html" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
+        <a href="dashboard.php" class="nav-link">▦ <span>Dashboard</span></a>
+        <a href="daftar-buku.php" class="nav-link">▤ <span>Daftar Buku</span></a>
+        <a href="peminjaman.php" class="nav-link">↗ <span>Peminjaman Buku</span></a>
+        <a href="pengembalian.php" class="nav-link">↙ <span>Pengembalian</span></a>
+        <a href="riwayat.php" class="nav-link">◷ <span>Riwayat Peminjaman</span></a>
         <div class="nav-label">Administrasi</div>
-        <a href="kelola-buku.html" class="nav-link">⚙ <span>Kelola Buku</span></a>
-        <a href="kelola-anggota.html" class="nav-link">♙ <span>Kelola Anggota</span></a>
-        <a href="rekap.html" class="nav-link active">▥ <span>Rekap Peminjaman</span></a>
+        <a href="kelola-buku.php" class="nav-link">⚙ <span>Kelola Buku</span></a>
+        <a href="kelola-anggota.php" class="nav-link">♙ <span>Kelola Anggota</span></a>
+        <a href="rekap.php" class="nav-link active">▥ <span>Rekap Peminjaman</span></a>
         <div class="sidebar-bottom">
           <strong>Perpustakaan Kelas</strong>
           Kelola buku dan nikmati pengalaman membaca.
@@ -45,7 +56,7 @@
             </div>
             <button class="icon-btn" id="profileBtn" aria-label="Menu profil">⌄</button>
             <div class="profile-pop hidden" id="profilePop">
-              <a href="dashboard.html" class="pop-link">Dashboard</a>
+              <a href="dashboard.php" class="pop-link">Dashboard</a>
               <button id="aboutBtn">Tentang BukuHijau</button>
               <button id="logoutBtn">Keluar</button>
             </div>
@@ -60,7 +71,7 @@
                 <p>Ringkasan peminjaman aktif, pengembalian, dan buku paling sering dipinjam.</p>
               </div>
             </div>
-            <div class="stats">
+            <div class="stats stats-5">
               <div class="stat-card">
                 <div class="stat-icon">↗</div>
                 <div class="stat-label">Peminjaman Aktif</div>
@@ -85,6 +96,12 @@
                 <div class="stat-value" id="rcTotal">0</div>
                 <div class="stat-note">Seluruh peminjaman</div>
               </div>
+              <div class="stat-card">
+                <div class="stat-icon">Rp</div>
+                <div class="stat-label">Denda Terkumpul</div>
+                <div class="stat-value" id="rcFine">Rp 0</div>
+                <div class="stat-note" id="rcFineNote">Denda yang sudah dibayar</div>
+              </div>
             </div>
             <div class="grid-main">
               <section class="panel">
@@ -104,12 +121,12 @@
             <section class="panel">
               <div class="panel-head">
                 <h2>Peminjaman Aktif</h2>
-                <a class="text-btn" href="pengembalian.html">Ke pengembalian →</a>
+                <a class="text-btn" href="pengembalian.php">Ke pengembalian →</a>
               </div>
               <div class="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>ANGGOTA</th><th>BUKU</th><th>TGL. PINJAM</th><th>BATAS KEMBALI</th><th>STATUS</th></tr>
+                    <tr><th>ANGGOTA</th><th>BUKU</th><th>TGL. PINJAM</th><th>BATAS KEMBALI</th><th>STATUS</th><th>DENDA BERJALAN</th></tr>
                   </thead>
                   <tbody id="recapActiveBody"></tbody>
                 </table>

@@ -26,7 +26,7 @@ form.addEventListener("submit", async function (e) {
       body: JSON.stringify({ action: "login", username: form.username.value.trim(), password: form.password.value })
     });
     const data = await res.json().catch(function () { return {}; });
-    if (res.ok) { window.location.href = "dashboard.html"; return; }
+    if (res.ok) { window.location.href = "dashboard.php"; return; }
     setError("password", data.error || "Gagal masuk.");
   } catch (err) {
     setError("password", "Tidak dapat terhubung ke server.");

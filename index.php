@@ -46,8 +46,8 @@
 
                 <button type="submit" class="button">Masuk</button>
 
-                <p class="login">Belum punya akun? <a href="registrasi.html">Daftar sekarang</a></p>
-                <p class="login"><a href="dashboard.html">Anggota: cek ketersediaan dan informasi buku</a></p>
+                <p class="login">Belum punya akun? <a href="registrasi.php">Daftar sekarang</a></p>
+                <p class="login"><a href="dashboard.php">Anggota: cek ketersediaan dan informasi buku</a></p>
             </form>
         </main>
 

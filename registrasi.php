@@ -63,9 +63,9 @@
                 </div>
 
                 <button type="submit" class="button">Daftar sekarang</button>
-                <div class="success" id="success" role="status">Pendaftaran berhasil. Silakan <a href="login1.html">masuk</a> dengan email Anda.</div>
+                <div class="success" id="success" role="status">Pendaftaran berhasil. Silakan <a href="login1.php">masuk</a> dengan email Anda.</div>
 
-                <p class="login">Sudah punya akun? <a href="login1.html">Masuk</a></p>
+                <p class="login">Sudah punya akun? <a href="login1.php">Masuk</a></p>
             </form>
         </main>
     </div>

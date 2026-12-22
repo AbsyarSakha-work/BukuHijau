@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS books (
   penulis   VARCHAR(150) NOT NULL,
   kategori  VARCHAR(80)  NOT NULL,
   tahun     SMALLINT UNSIGNED NOT NULL,
-  stok      INT UNSIGNED NOT NULL DEFAULT 0
+  stok      INT UNSIGNED NOT NULL DEFAULT 0,
+  cover     VARCHAR(255) NULL            -- path file sampul, mis. uploads/covers/abc.jpg
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS members (
@@ -43,6 +44,8 @@ CREATE TABLE IF NOT EXISTS loans (
   batas         DATE NOT NULL,
   tgl_kembali   DATE NULL,
   status        ENUM('Dipinjam','Dikembalikan') NOT NULL DEFAULT 'Dipinjam',
+  denda         INT UNSIGNED NOT NULL DEFAULT 0,   -- denda (Rp) yang dihitung saat pengembalian
+  denda_lunas   TINYINT(1) NOT NULL DEFAULT 1,     -- 0 = denda belum dibayar, 1 = lunas / tidak ada denda
   created_at    BIGINT UNSIGNED NOT NULL,
   returned_at   BIGINT UNSIGNED NULL,
   KEY idx_status (status),
