@@ -1,8 +1,0 @@
-# Folder unggahan: hanya gambar yang boleh dilayani, jangan pernah menjalankan skrip.
-<IfModule mod_php.c>
-  php_flag engine off
-</IfModule>
-<FilesMatch "\.(php|phtml|phar|html?|js)$">
-  Require all denied
-</FilesMatch>
-Options -Indexes
